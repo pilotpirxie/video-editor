@@ -823,6 +823,13 @@
   pointer-events: none;
 }
 
+.freehand-preview {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
 .node-handle-line {
   stroke: var(--primary);
   stroke-width: 1;

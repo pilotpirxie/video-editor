@@ -54,6 +54,7 @@ function ToolStrip(): ReactElement {
   const moveKeys = useShortcutHint('tool-move')
   const nodeKeys = useShortcutHint('tool-node')
   const penKeys = useShortcutHint('tool-pen')
+  const pencilKeys = useShortcutHint('tool-pencil')
   const fillKeys = useShortcutHint('tool-fill')
   const shapeKeys = useShortcutHint('tool-shape')
   const pickerKeys = useShortcutHint('tool-picker')
@@ -65,6 +66,7 @@ function ToolStrip(): ReactElement {
       <IconButton icon="node" label="Node" testId="tool-node" shortcut={nodeKeys} isPressed={tool === 'node'} onClick={() => store.setTool('node')} />
       <hr />
       <IconButton icon="pen" label="Pen" testId="tool-pen" shortcut={penKeys} isPressed={tool === 'pen'} onClick={() => store.setTool('pen')} />
+      <IconButton icon="pencil" label="Pencil" testId="tool-pencil" shortcut={pencilKeys} isPressed={tool === 'pencil'} onClick={() => store.setTool('pencil')} />
       <IconButton icon="bucket" label="Fill" testId="tool-fill" shortcut={fillKeys} isPressed={tool === 'fill'} onClick={() => store.setTool('fill')} />
       <hr />
       <IconButton icon="rectangle" label="Rectangle" testId="tool-rectangle" shortcut={shapeKeys} isPressed={tool === 'rectangle'} onClick={() => store.setTool('rectangle')} />

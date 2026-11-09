@@ -372,7 +372,7 @@ describe('animation files', () => {
     const coat: Clip = { id: 'coat', type: 'drawing', start: 0, duration: 2 * SECOND, shapes: [parent] }
     const { episodePath, cardPath } = writeEpisode(directory, [[coat]])
     const report = await uiTest('drawing-tools', ['--project', episodePath, '--out', directory])
-    expect(report.tools).toEqual(['Move', 'Node', 'Pen', 'Fill', 'Rectangle', 'Ellipse', 'Colour picker'])
+    expect(report.tools).toEqual(['Move', 'Node', 'Pen', 'Pencil', 'Fill', 'Rectangle', 'Ellipse', 'Colour picker'])
 
     // The card's 320x180 artboard sits in the middle of the 640x360 episode at full size; a pointer lands on whole screen pixels.
     const { preview } = report
@@ -530,6 +530,33 @@ describe('animation files', () => {
     expect(open?.stroke).toBeDefined()
     expect(filled).toMatchObject({ fill: '#FFFFFF', stroke: { width: 4 } })
     expect(filled?.isClosed).toBeUndefined()
+  })
+
+  it('draws a pencil line that follows the pointer within a display frame', async () => {
+    const directory = join(scratch, 'pencil-tool')
+    const { episodePath, cardPath } = writeEpisode(directory, [[shapesDrawing()]])
+    const report = await uiTest('pencil-tool', ['--project', episodePath, '--out', directory])
+    expect(report.selectedShapes).toBe('1')
+    expect(report.previewSamples).toBeGreaterThanOrEqual(10)
+    expect(report.previewToFrameP95).toBeLessThanOrEqual(MAX_FRAME_INTERVAL_MS)
+
+    const lines: DrawingShape[] = []
+    for (const drawing of drawingsIn(cardPath)) {
+      for (const shape of drawing.shapes) {
+        if (shape.name === 'Pencil') lines.push(shape)
+      }
+    }
+    expect(lines).toHaveLength(1)
+    const [line] = lines
+    expect(line).toMatchObject({ stroke: { color: '#000000', width: 4 } })
+    expect(line?.fill).toBeUndefined()
+    expect(line?.isClosed).toBeUndefined()
+    const first = line?.nodes[0]
+    const last = line?.nodes.at(-1)
+    expect(Math.abs((first?.x ?? 0) - 40) + Math.abs((first?.y ?? 0) - 90)).toBeLessThan(4)
+    expect(Math.abs((last?.x ?? 0) - 280) + Math.abs((last?.y ?? 0) - 90)).toBeLessThan(4)
+    const highest = Math.min(...(line?.nodes.map((node) => node.y) ?? []))
+    expect(highest).toBeLessThan(55)
   })
 
   it('moves, boxes, nudges, smooths, adds, deletes, breaks and closes nodes with the node tool', async () => {

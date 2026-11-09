@@ -122,14 +122,23 @@ export function ellipseShape(id: string, box: Bounds, style: ShapeStyle): Drawin
   return painted({ id, name: 'Ellipse', nodes, isClosed: true }, style)
 }
 
-// An open path takes the fill only when open paths are filled too.
-export function pathShape(id: string, nodes: readonly ShapeNode[], isClosed: boolean, style: ShapeStyle, isFillingOpenPaths: boolean): DrawingShape {
-  const path: DrawingShape = { id, name: 'Path', nodes: [...nodes] }
+function namedPath(id: string, name: string, nodes: readonly ShapeNode[], isClosed: boolean, style: ShapeStyle, isFillingOpenPaths: boolean): DrawingShape {
+  const path: DrawingShape = { id, name, nodes: [...nodes] }
   if (isClosed) path.isClosed = true
   const shape = painted(path, style)
   if (isClosed || isFillingOpenPaths) return shape
   const { fill: _none, fillSwatch: _unlinked, ...unfilled } = shape
   return unfilled
+}
+
+// An open path takes the fill only when open paths are filled too.
+export function pathShape(id: string, nodes: readonly ShapeNode[], isClosed: boolean, style: ShapeStyle, isFillingOpenPaths: boolean): DrawingShape {
+  return namedPath(id, 'Path', nodes, isClosed, style, isFillingOpenPaths)
+}
+
+// A pencil line is always drawn, so without a current stroke it takes the stroke new shapes start with.
+export function pencilShape(id: string, nodes: readonly ShapeNode[], isClosed: boolean, style: ShapeStyle): DrawingShape {
+  return namedPath(id, 'Pencil', nodes, isClosed, { ...style, stroke: style.stroke ?? NEW_STROKE }, false)
 }
 
 function findShape(shapes: readonly DrawingShape[], shapeId: string): DrawingShape | undefined {

@@ -32,6 +32,7 @@ import {
   type UiTestReport,
   untilWindowCount,
 } from './uiDriver.js'
+import { DRAWING_SCENARIOS, artboardPointer, isPressed, openCardAnimation, untilEdited } from './uiDrawingScenarios.js'
 import { OUTPUT_SCENARIOS } from './uiOutputScenarios.js'
 import { FEATURE_SCENARIOS, framesShown, pick, rowInView, seekDelays, splitFirstTrackAtOneSecond, timelinePointInView, untilPrepared } from './uiScenarios.js'
 
@@ -232,14 +233,6 @@ function documentShown(driver: Driver): { title: string; isEdited: boolean } {
   return { title: driver.window.getTitle(), isEdited: driver.window.isDocumentEdited() }
 }
 
-async function untilEdited(driver: Driver, isEdited: boolean): Promise<void> {
-  const deadline = Date.now() + STEP_TIMEOUT_MS
-  while (driver.window.isDocumentEdited() !== isEdited) {
-    if (Date.now() > deadline) throw new PageError(`Timed out waiting for the window to ${isEdited ? 'show' : 'lose'} its unsaved-changes mark`)
-    await sleep(POLL_INTERVAL_MS)
-  }
-}
-
 async function documentWith(driver: Driver): Promise<{ title: string; isEdited: boolean; width: string }> {
   return { ...documentShown(driver), width: await driver.value('canvas-width') }
 }
@@ -419,13 +412,6 @@ async function testRestore(driver: Driver): Promise<UiTestReport> {
   return { ...documentShown(driver), windows: editorWindows().length, width, widths, saved: await driver.savedProject('restored.json') }
 }
 
-// The episode has a ground track under one animation clip, whose file holds one card on one track.
-async function openCardAnimation(driver: Driver): Promise<void> {
-  await fullQualityFrame(driver, 0)
-  await driver.doubleClickAt(await driver.timelinePoint(TICKS_PER_SECOND / 2, 1, 2))
-  await driver.until(`${selector('group-path')} !== null`, 'the animation to open')
-}
-
 async function fadeCardInsideAnimation(driver: Driver): Promise<void> {
   await openCardAnimation(driver)
   await driver.clickAt(await driver.timelinePoint(TICKS_PER_SECOND / 2, 0, 1))
@@ -459,10 +445,6 @@ async function testAnimationFiles(driver: Driver): Promise<UiTestReport> {
   driver.menu('new-animation')
   await driver.until(`${selector('group-path')}?.textContent.includes('new') === true`, 'the new animation to open')
   return { inside, isEditedByAnimation, newPath: await driver.page.evaluate(`${selector('group-path')}.textContent`) }
-}
-
-function isPressed(testId: string): string {
-  return `${selector(testId)}?.getAttribute('aria-pressed') === 'true'`
 }
 
 // The card also holds a shape with a clipped child, which is moved from the inside; then a rectangle and a circle are drawn and the rectangle is moved.
@@ -516,12 +498,6 @@ async function testDrawingTools(driver: Driver): Promise<UiTestReport> {
 const CHOSEN_SHAPES = `${selector('canvas-overlay')}.dataset.selectedShapes`
 // From the middle of a shape row down into its bottom quarter, which drops behind that shape.
 const BEHIND_ROW_SHARE = 0.4
-
-// The card's 320x180 artboard sits in the middle of the 640x360 episode at full size.
-async function artboardPointer(driver: Driver): Promise<(x: number, y: number) => Point> {
-  const preview = await driver.rect('preview')
-  return (x, y) => ({ x: preview.x + (preview.width * (x + 160)) / 640, y: preview.y + (preview.height * (y + 90)) / 360 })
-}
 
 async function openShapeRows(driver: Driver): Promise<void> {
   await openCardAnimation(driver)
@@ -1443,6 +1419,7 @@ const SCENARIOS: Record<string, Scenario> = {
   'open-and-save': testOpenAndSave,
   ...FEATURE_SCENARIOS,
   ...OUTPUT_SCENARIOS,
+  ...DRAWING_SCENARIOS,
 }
 
 const GROUPS_TO_UNFOLD = ['Crop', 'Group', 'Callout', 'Arrow', 'Text', 'Blur', 'Highlight', 'Opacity', 'In and out', 'Volume']

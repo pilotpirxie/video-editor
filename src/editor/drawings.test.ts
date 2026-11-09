@@ -56,6 +56,7 @@ import {
   nodePointsOf,
   nodeTypeOf,
   pathShape,
+  pencilShape,
   pickableShape,
   rectangleShape,
   renameShape,
@@ -140,6 +141,22 @@ describe('pathShape', () => {
     expect(pathShape('closed', nodes, true, style, false)).toEqual({ id: 'closed', name: 'Path', nodes, isClosed: true, fill: '#112233', fillSwatch: 'skin', stroke: NEW_STROKE })
     expect(pathShape('open', nodes, false, style, false)).toEqual({ id: 'open', name: 'Path', nodes, stroke: NEW_STROKE })
     expect(pathShape('filled', nodes, false, style, true)).toEqual({ id: 'filled', name: 'Path', nodes, fill: '#112233', fillSwatch: 'skin', stroke: NEW_STROKE })
+  })
+})
+
+describe('pencilShape', () => {
+  const nodes = [{ x: 0, y: 0 }, { x: 10, y: 0 }]
+
+  it('leaves an open line unfilled and gives it a stroke even without a current one', () => {
+    expect(pencilShape('open', nodes, false, { fill: '#112233' })).toEqual({ id: 'open', name: 'Pencil', nodes, stroke: NEW_STROKE })
+    expect(pencilShape('closed', nodes, true, { fill: '#112233', stroke: { color: '#FF0000', width: 2 } })).toEqual({
+      id: 'closed',
+      name: 'Pencil',
+      nodes,
+      isClosed: true,
+      fill: '#112233',
+      stroke: { color: '#FF0000', width: 2 },
+    })
   })
 })
 

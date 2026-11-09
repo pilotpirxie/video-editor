@@ -9,7 +9,7 @@ import { DEFAULT_SETTINGS, type AppSettings } from '../shared/settings.js'
 
 export type Edit = (project: Project) => Project
 
-export type DrawingTool = 'move' | 'node' | 'pen' | 'fill' | 'rectangle' | 'ellipse' | 'picker'
+export type DrawingTool = 'move' | 'node' | 'pen' | 'pencil' | 'fill' | 'rectangle' | 'ellipse' | 'picker'
 
 type ExportStatus =
   | { phase: 'running'; fileName: string; done: number; total: number; startedAt: number }

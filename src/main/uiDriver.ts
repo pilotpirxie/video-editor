@@ -14,6 +14,8 @@ export const POLL_INTERVAL_MS = 50
 const DRAG_STEPS = 8
 const INPUT_SETTLE_MS = 30
 const WHEEL_INTERVAL_MS = 8
+// A pen or a fast mouse reports about this often.
+const STROKE_INTERVAL_MS = 8
 export const P95 = 0.95
 export { CAMERA_LANE_HEIGHT, RULER_HEIGHT, TRACK_HEIGHT }
 
@@ -67,6 +69,7 @@ export type Driver = {
   rect(testId: string): Promise<Rect>
   hover(point: Point): Promise<void>
   drag(from: Point, to: Point, modifiers?: readonly Modifier[]): Promise<void>
+  stroke(points: readonly Point[], pressures?: readonly number[]): Promise<void>
   holdAt(point: Point): void
   dragOn(from: Point, to: Point, modifiers?: readonly Modifier[]): Promise<void>
   releaseAt(point: Point): Promise<void>
@@ -168,6 +171,20 @@ function driverOf(window: BrowserWindow, options: UiTestOptions): Driver {
     mouse('mouseDown', from, modifiers)
     await dragOn(from, to, modifiers)
     await releaseAt(to, modifiers)
+  }
+
+  // Sent through the DevTools protocol, which alone can say the pointer is a pen and how hard it presses.
+  async function stroke(points: readonly Point[], pressures?: readonly number[]): Promise<void> {
+    const pointerType = pressures === undefined ? 'mouse' : 'pen'
+    for (const [index, point] of points.entries()) {
+      let type = 'mouseMoved'
+      if (index === 0) type = 'mousePressed'
+      else if (index === points.length - 1) type = 'mouseReleased'
+      const force = pressures?.[index] ?? 0.5
+      await window.webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type, x: point.x, y: point.y, button: 'left', buttons: 1, clickCount: 1, force, pointerType })
+      await sleep(STROKE_INTERVAL_MS)
+    }
+    await sleep(INPUT_SETTLE_MS)
   }
 
   async function clickAt(point: Point, modifiers: readonly Modifier[] = []): Promise<void> {
@@ -298,6 +315,7 @@ function driverOf(window: BrowserWindow, options: UiTestOptions): Driver {
     rect,
     hover,
     drag,
+    stroke,
     holdAt: (point) => mouse('mouseDown', point, []),
     dragOn,
     releaseAt,

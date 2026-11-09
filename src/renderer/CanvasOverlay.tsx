@@ -5,6 +5,7 @@ import { isContainer, locateClip } from '../editor/clips.js'
 import { hexOfChannels } from '../editor/colors.js'
 import {
   addDrawingShapes,
+  NEW_STROKE,
   dragBox,
   drawingPlace,
   ellipseShape,
@@ -15,6 +16,7 @@ import {
   nodePointsOf,
   nodeSetOf,
   pathShape,
+  pencilShape,
   pickableShape,
   posedShapeAt,
   rectangleShape,
@@ -38,6 +40,7 @@ import {
   type ShapeRef,
 } from '../editor/drawings.js'
 import { addEffect } from '../editor/effects.js'
+import { thinnedPoints } from '../editor/freehand.js'
 import {
   HANDLES,
   boundsOf,
@@ -148,6 +151,8 @@ function isClipItem(item: Pickable): item is ShownClip {
   return item.kind !== 'drawn'
 }
 
+type FreehandGesture = { kind: 'freehand'; place: DrawingPlace; shapeId: string }
+
 type Gesture =
   | { kind: 'move'; from: Point; items: readonly ShownClip[]; others: readonly Bounds[] }
   | { kind: 'scale' | 'crop'; item: ShownClip; handle: Handle; others: readonly ShownClip[] }
@@ -157,6 +162,7 @@ type Gesture =
   | { kind: 'path'; item: ShownClip; time: number; from: Point; start: Point }
   | { kind: 'draw'; tool: 'rectangle' | 'ellipse'; from: Point; place: DrawingPlace; shapeId: string; targets: PointTargets }
   | { kind: 'pen'; index: number; from: Point; isClosing: boolean }
+  | FreehandGesture
   | { kind: 'nodes'; from: Point; nodes: readonly NodeRef[]; grabbed: Point; targets: PointTargets; prepare?: Edit }
   | { kind: 'handle'; node: NodeRef; side: HandleSide; at: Point }
   | { kind: 'pivot'; set: SetRef; from: Point; start: Point; pivot: Point; above: TurnAndScale; targets: PointTargets }
@@ -453,7 +459,7 @@ type OverlayProps = {
 }
 
 export function CanvasOverlay({ isCropping, isOnionSkinOn, areaRef }: OverlayProps): ReactElement {
-  const { store, actions, engine } = useSession()
+  const { store, actions, engine, transport } = useSession()
   const project = useEditorState((state) => state.project)
   const wholeProject = useEditorState((state) => state.wholeProject)
   const openGroups = useEditorState((state) => state.openGroups)
@@ -481,6 +487,9 @@ export function CanvasOverlay({ isCropping, isOnionSkinOn, areaRef }: OverlayPro
   const penRef = useRef<PenPath | undefined>(undefined)
   const [penPath, setPenPath] = useState<PenPath | undefined>(undefined)
   const [penPointer, setPenPointer] = useState<Point | undefined>(undefined)
+  // Drawn straight into the element, so a pencil line follows the pointer without the overlay rendering again.
+  const freehandRef = useRef<SVGPathElement>(null)
+  const freehandPointsRef = useRef<Point[]>([])
   const [marquee, setMarquee] = useState<Bounds | undefined>(undefined)
   const { canvas } = wholeProject
   const wholeTime = episodeTimeOf(scope, time)
@@ -505,6 +514,7 @@ export function CanvasOverlay({ isCropping, isOnionSkinOn, areaRef }: OverlayPro
   const shown = pickables.filter(isClipItem)
   const isDrawingTool = isInAnimation && tool !== 'move' && tool !== 'node'
   const isPenTool = isInAnimation && tool === 'pen'
+  const isFreehandTool = isInAnimation && tool === 'pencil'
   const isNodeTool = isInAnimation && tool === 'node'
   const pen = penPath?.openGroups === openGroups ? penPath : undefined
   const nodeShapes = isNodeTool && !isPlaying ? drawnShapesOf(selectedShapes) : []
@@ -813,6 +823,54 @@ export function CanvasOverlay({ isCropping, isOnionSkinOn, areaRef }: OverlayPro
     showPen({ ...path, nodes: path.nodes.map((each, eachIndex) => (eachIndex === index ? pulledNode : each)) })
   }
 
+  function showFreehand(path: string): void {
+    freehandRef.current?.setAttribute('d', path)
+  }
+
+  function startFreehand(point: Point): void {
+    const at = artboardPoint(point)
+    freehandPointsRef.current = [at]
+    showFreehand(`M${at.x} ${at.y}`)
+    gestureRef.current = { kind: 'freehand', place: newShapePlace(), shapeId: crypto.randomUUID() }
+  }
+
+  // Every pointer position since the last event counts, so a quick stroke keeps its shape.
+  function addFreehandPoints(event: PointerEvent<SVGSVGElement>): void {
+    const overlay = event.currentTarget
+    const points = freehandPointsRef.current
+    const added: string[] = []
+    for (const each of event.nativeEvent.getCoalescedEvents()) {
+      const at = artboardPoint(pointOnCanvas(each, overlay, frame, pictureWidth, pictureOffset))
+      points.push(at)
+      added.push(`L${at.x} ${at.y}`)
+    }
+    const path = freehandRef.current?.getAttribute('d') ?? ''
+    showFreehand(`${path} ${added.join(' ')}`)
+  }
+
+  // The line stays on the overlay until the engine has drawn the frame that holds it.
+  function clearFreehandAfterNextFrame(): void {
+    const shownSequence = transport.position().sequence
+    const unsubscribe = transport.subscribe(() => {
+      if (transport.position().sequence === shownSequence) return
+      unsubscribe()
+      if (gestureRef.current?.kind !== 'freehand') showFreehand('')
+    })
+  }
+
+  function endFreehand(gesture: FreehandGesture, point: Point): void {
+    const spacing = canvasPerPixel / openFrame.scale
+    const nodes = thinnedPoints([...freehandPointsRef.current, artboardPoint(point)], spacing)
+    if (nodes.length < MIN_SHAPE_NODES) {
+      showFreehand('')
+      return
+    }
+    const shape = pencilShape(gesture.shapeId, nodes, false, styleIn(drawingStyle, project.swatches))
+    store.apply('Add Pencil Line', (current) => addDrawingShapes(current, gesture.place, [shape]))
+    selectDrawn(gesture.shapeId)
+    clearFreehandAfterNextFrame()
+  }
+
   const onPenKey = useEffectEvent((event: KeyboardEvent) => {
     if (openPen() === undefined || !isKeyForTheEditor(event)) return
     if (event.key !== 'Enter' && event.key !== 'Escape') return
@@ -1019,6 +1077,7 @@ export function CanvasOverlay({ isCropping, isOnionSkinOn, areaRef }: OverlayPro
       if (tool === 'fill') fillAt(point)
       else if (tool === 'picker') void pickColorAt(point, event.shiftKey ? 'stroke' : 'fill')
       else if (tool === 'pen') penDown(point, event)
+      else if (tool === 'pencil') startFreehand(point)
       else startDrawing(tool, point, event)
       return
     }
@@ -1138,6 +1197,10 @@ export function CanvasOverlay({ isCropping, isOnionSkinOn, areaRef }: OverlayPro
 
     if (gesture.kind === 'pen') {
       pullHandles(gesture.index, gesture.from, point, event.altKey)
+      return
+    }
+    if (gesture.kind === 'freehand') {
+      addFreehandPoints(event)
       return
     }
 
@@ -1276,11 +1339,17 @@ export function CanvasOverlay({ isCropping, isOnionSkinOn, areaRef }: OverlayPro
     finish()
   }
 
+  function cancelGesture(): void {
+    if (gestureRef.current?.kind === 'freehand') showFreehand('')
+    endGesture(store.cancel)
+  }
+
   function onPointerUp(event: PointerEvent<SVGSVGElement>): void {
     const gesture = gestureRef.current
     endGesture(store.commit)
     if (gesture?.kind === 'marquee') endMarquee(gesture.from, pointOf(event), gesture.isAdding)
     else if (gesture?.kind === 'pen' && gesture.isClosing) endPath(true)
+    else if (gesture?.kind === 'freehand') endFreehand(gesture, pointOf(event))
     else if (gesture?.kind === 'draw') selectDrawn(gesture.shapeId)
   }
 
@@ -1345,6 +1414,7 @@ export function CanvasOverlay({ isCropping, isOnionSkinOn, areaRef }: OverlayPro
   const artboardTransform = `translate(${openFrame.x} ${openFrame.y}) rotate(${openFrame.rotation}) scale(${openFrame.scale})`
   const guideArea = guides.isOnArtboard ? project.canvas : canvas
   const lastPenNode = pen?.nodes.at(-1)
+  const freehandStroke = drawingStyle.stroke ?? NEW_STROKE
   const dropTarget = shown.find((item) => item.clipId === dropTargetId)
   const shownLine = path?.line.map(shownOnPath)
   const shownDots = path?.dots.map((dot) => shownOnPath(dot.point)) ?? []
@@ -1375,8 +1445,8 @@ export function CanvasOverlay({ isCropping, isOnionSkinOn, areaRef }: OverlayPro
         setPenPointer(undefined)
         if (gestureRef.current === undefined) setGuides(NO_GUIDES)
       }}
-      onPointerCancel={() => endGesture(store.cancel)}
-      onLostPointerCapture={() => endGesture(store.cancel)}
+      onPointerCancel={() => cancelGesture()}
+      onLostPointerCapture={() => cancelGesture()}
     >
       {onions.length > 0 && (
         <g transform={artboardTransform} data-testid="onion-skin">
@@ -1426,6 +1496,11 @@ export function CanvasOverlay({ isCropping, isOnionSkinOn, areaRef }: OverlayPro
           <line className="node-handle-line" x1={pivotOnCanvas.x - pivotReach} y1={pivotOnCanvas.y} x2={pivotOnCanvas.x + pivotReach} y2={pivotOnCanvas.y} />
           <line className="node-handle-line" x1={pivotOnCanvas.x} y1={pivotOnCanvas.y - pivotReach} x2={pivotOnCanvas.x} y2={pivotOnCanvas.y + pivotReach} />
           <circle className="canvas-handle pivot" data-handle="set-pivot" data-testid="set-pivot" cx={pivotOnCanvas.x} cy={pivotOnCanvas.y} r={pivotReach / 2} />
+        </g>
+      )}
+      {isFreehandTool && (
+        <g transform={artboardTransform}>
+          <path ref={freehandRef} className="freehand-preview" data-testid="freehand-preview" stroke={freehandStroke.color} strokeWidth={freehandStroke.width} />
         </g>
       )}
       {pen !== undefined && (

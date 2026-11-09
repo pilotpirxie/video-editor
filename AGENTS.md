@@ -159,6 +159,7 @@ Made in this plan (veto any of them before its ticket is built):
 - Opening a held clip shows every frame of its animation, from the held one, with the episode standing still at the clip's start (user, 2026-11-02). Picks change only through the grid. Closing it returns the playhead to the clip's start. Playing inside it plays the episode's sound from the clip's start. A held clip inside another open held clip works; the outer one shows the frame where the inner one starts.
 - Make Unique copies what is on screen, unsaved edits included (user, 2026-11-02); the original keeps them. It needs one unlocked animation clip selected, and the copy joins the episode's Media and the file holding the clip, as one undo step.
 - Files are watched by folder, so saves in other windows and outside changes take one path. A changed file with no unsaved edits reloads quietly. The prompt buttons are Keep Mine and Use Saved, with Keep Mine the default. Keep Mine isn't asked again for that version. A reload removes that file from undo. A file that can't be read leaves the window's copy, with a notice. A change that only moves media paths isn't a change.
+- N picks Pencil, as in Affinity, and is rebindable. Pencil lines are named "Pencil", take the current stroke (or the new-shape stroke when the current stroke is none) and no fill while open, and their points don't snap. While dragging, the overlay draws the line in its stroke colour and width until the engine's next frame holds it; a release adds it as one undo step and selects it.
 
 ## 4. Code map
 
