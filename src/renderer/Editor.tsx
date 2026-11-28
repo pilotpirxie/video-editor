@@ -48,11 +48,12 @@ const NUDGE_DIRECTIONS: Readonly<Record<string, { across: number; down: number }
   ArrowUp: { across: 0, down: -1 },
   ArrowDown: { across: 0, down: 1 },
 }
-const TOOL_OF: Record<'tool-move' | 'tool-node' | 'tool-pen' | 'tool-pencil' | 'tool-fill' | 'tool-picker', DrawingTool> = {
+const TOOL_OF: Record<'tool-move' | 'tool-node' | 'tool-pen' | 'tool-pencil' | 'tool-brush' | 'tool-fill' | 'tool-picker', DrawingTool> = {
   'tool-move': 'move',
   'tool-node': 'node',
   'tool-pen': 'pen',
   'tool-pencil': 'pencil',
+  'tool-brush': 'brush',
   'tool-fill': 'fill',
   'tool-picker': 'picker',
 }
@@ -283,6 +284,7 @@ function runShortcut({ actions, transport, store, runMenuAction }: Session, acti
     case 'tool-node':
     case 'tool-pen':
     case 'tool-pencil':
+    case 'tool-brush':
     case 'tool-fill':
     case 'tool-picker':
       if (store.getState().openChain.length === 0) return false

@@ -4,6 +4,9 @@ import { PageError, selector } from './page.js'
 import { P95, POLL_INTERVAL_MS, STEP_TIMEOUT_MS, fullQualityFrame, numbersIn, percentile, type Driver, type Point, type Scenario, type UiTestReport } from './uiDriver.js'
 
 const WAVE_STEPS = 48
+const LOOP_STEPS = 64
+// The loop stops short of where it started by this share of a turn, within the snap range at full size.
+const LOOP_GAP = 0.02
 
 export async function untilEdited(driver: Driver, isEdited: boolean): Promise<void> {
   const deadline = Date.now() + STEP_TIMEOUT_MS
@@ -55,7 +58,16 @@ function wave(pointAt: (x: number, y: number) => Point): Point[] {
   return points
 }
 
-// One wavy pencil line across the card's artboard, then undo and redo.
+function loop(pointAt: (x: number, y: number) => Point): Point[] {
+  const points: Point[] = []
+  for (let step = 0; step <= LOOP_STEPS; step++) {
+    const angle = (step / LOOP_STEPS) * (1 - LOOP_GAP) * 2 * Math.PI
+    points.push(pointAt(160 + 50 * Math.cos(angle), 90 + 50 * Math.sin(angle)))
+  }
+  return points
+}
+
+// A wavy pencil line across the card's artboard, undone and redone, then a loop drawn without smoothing that closes on its start.
 async function testPencilTool(driver: Driver): Promise<UiTestReport> {
   await openCardAnimation(driver)
   const pointAt = await artboardPointer(driver)
@@ -72,6 +84,11 @@ async function testPencilTool(driver: Driver): Promise<UiTestReport> {
   await driver.untilUndoLabel('Undo')
   driver.menu('redo')
   await driver.untilUndoLabel('Undo Add Pencil Line')
+
+  await driver.typeInto('smoothing', '0')
+  await driver.until(`${selector('smoothing')}.value === '0'`, 'no smoothing')
+  await driver.stroke(loop(pointAt))
+  await driver.until(`${selector('freehand-preview')}.getAttribute('d') === ''`, 'the engine to draw the loop')
   driver.menu('save')
   await untilEdited(driver, false)
   return { selectedShapes, previewSamples: previewDelays.length, previewToFrameP95: percentile(previewDelays, P95) }

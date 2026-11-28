@@ -40,7 +40,7 @@ import {
   type ShapeRef,
 } from '../editor/drawings.js'
 import { addEffect } from '../editor/effects.js'
-import { thinnedPoints } from '../editor/freehand.js'
+import { closedLine, smoothedLine } from '../editor/freehand.js'
 import {
   HANDLES,
   boundsOf,
@@ -859,13 +859,15 @@ export function CanvasOverlay({ isCropping, isOnionSkinOn, areaRef }: OverlayPro
   }
 
   function endFreehand(gesture: FreehandGesture, point: Point): void {
-    const spacing = canvasPerPixel / openFrame.scale
-    const nodes = thinnedPoints([...freehandPointsRef.current, artboardPoint(point)], spacing)
+    const unitsPerPixel = canvasPerPixel / openFrame.scale
+    const closeReach = store.getState().settings.snapRangePixels * unitsPerPixel
+    const line = closedLine([...freehandPointsRef.current, artboardPoint(point)], closeReach)
+    const nodes = smoothedLine(line.points, store.getState().smoothing, unitsPerPixel, line.isClosed)
     if (nodes.length < MIN_SHAPE_NODES) {
       showFreehand('')
       return
     }
-    const shape = pencilShape(gesture.shapeId, nodes, false, styleIn(drawingStyle, project.swatches))
+    const shape = pencilShape(gesture.shapeId, nodes, line.isClosed, styleIn(drawingStyle, project.swatches))
     store.apply('Add Pencil Line', (current) => addDrawingShapes(current, gesture.place, [shape]))
     selectDrawn(gesture.shapeId)
     clearFreehandAfterNextFrame()

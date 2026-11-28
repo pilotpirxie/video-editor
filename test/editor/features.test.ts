@@ -532,7 +532,7 @@ describe('animation files', () => {
     expect(filled?.isClosed).toBeUndefined()
   })
 
-  it('draws a pencil line that follows the pointer within a display frame', async () => {
+  it('draws a smoothed pencil line that follows the pointer within a display frame, and a loop that closes', async () => {
     const directory = join(scratch, 'pencil-tool')
     const { episodePath, cardPath } = writeEpisode(directory, [[shapesDrawing()]])
     const report = await uiTest('pencil-tool', ['--project', episodePath, '--out', directory])
@@ -546,11 +546,14 @@ describe('animation files', () => {
         if (shape.name === 'Pencil') lines.push(shape)
       }
     }
-    expect(lines).toHaveLength(1)
-    const [line] = lines
+    expect(lines).toHaveLength(2)
+    const [line, loop] = lines
     expect(line).toMatchObject({ stroke: { color: '#000000', width: 4 } })
     expect(line?.fill).toBeUndefined()
     expect(line?.isClosed).toBeUndefined()
+    expect(line?.nodes.length).toBeLessThanOrEqual(8)
+    expect(loop).toMatchObject({ isClosed: true, fill: '#FFFFFF', stroke: { width: 4 } })
+    expect(loop?.nodes.length).toBeGreaterThanOrEqual(4)
     const first = line?.nodes[0]
     const last = line?.nodes.at(-1)
     expect(Math.abs((first?.x ?? 0) - 40) + Math.abs((first?.y ?? 0) - 90)).toBeLessThan(4)

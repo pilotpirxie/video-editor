@@ -27,6 +27,7 @@ export type ShortcutAction =
   | 'tool-node'
   | 'tool-pen'
   | 'tool-pencil'
+  | 'tool-brush'
   | 'tool-fill'
   | 'tool-shape'
   | 'tool-picker'
@@ -85,6 +86,7 @@ export const SHORTCUT_ACTIONS: readonly { action: ShortcutAction; name: string; 
   { action: 'tool-node', name: 'Node tool', section: 'Drawing' },
   { action: 'tool-pen', name: 'Pen tool', section: 'Drawing' },
   { action: 'tool-pencil', name: 'Pencil tool', section: 'Drawing' },
+  { action: 'tool-brush', name: 'Brush tool', section: 'Drawing' },
   { action: 'tool-fill', name: 'Fill tool', section: 'Drawing' },
   { action: 'tool-shape', name: 'Rectangle or ellipse tool', section: 'Drawing' },
   { action: 'tool-picker', name: 'Colour picker tool', section: 'Drawing' },
@@ -131,6 +133,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   'tool-node': [key('KeyA')],
   'tool-pen': [key('KeyP')],
   'tool-pencil': [key('KeyN')],
+  'tool-brush': [key('KeyB')],
   'tool-fill': [key('KeyG')],
   'tool-shape': [key('KeyM')],
   'tool-picker': [key('KeyI')],

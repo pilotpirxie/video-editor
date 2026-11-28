@@ -120,7 +120,7 @@ import {
   type VisualClip,
 } from '../shared/project.js'
 import { ANIMATION_FRAME_RATES, FAST_SOUND_ABOVE_PERCENT, MAX_SPEED_PERCENT, MIN_SPEED_PERCENT, PROJECT_FRAME_RATES, TICKS_PER_SECOND, frameDuration, type FrameRate } from '../shared/time.js'
-import { ColorFields, DraftField } from './ColorFields.js'
+import { ColorFields, DraftField, SliderTrack } from './ColorFields.js'
 import { useEditorState, usePosition, useSession, useThumbnailUpdates } from './context.js'
 import { installedFontFamilies } from './fonts.js'
 import { Icon, IconButton, type IconName } from './icons.js'
@@ -1544,6 +1544,54 @@ function NodeFields(): ReactElement {
   )
 }
 
+type SettingSliderProps = {
+  label: string
+  testId: string
+  value: number
+  onChange(value: number): void
+}
+
+function doNothing(): void {}
+
+const SETTING_RANGE = { min: 0, max: PERCENT }
+
+// A per-window tool setting is outside undo, so its drags begin and end nothing.
+function SettingSlider({ label, testId, value, onChange }: SettingSliderProps): ReactElement {
+  const background = `linear-gradient(to right, var(--primary) ${value}%, var(--raised-surface) ${value}%)`
+  const track = <SliderTrack testId={`${testId}-track`} value={value} range={SETTING_RANGE} background={background} onBegin={doNothing} onChange={onChange} onCommit={doNothing} onCancel={doNothing} />
+  return <NumberField label={label} testId={testId} value={value} min={SETTING_RANGE.min} max={SETTING_RANGE.max} track={track} onBegin={doNothing} onChange={onChange} onCommit={doNothing} onCancel={doNothing} />
+}
+
+function SmoothingField(): ReactElement {
+  const { store } = useSession()
+  const smoothing = useEditorState((state) => state.smoothing)
+  return <SettingSlider label="Smoothing (%)" testId="smoothing" value={smoothing} onChange={store.setSmoothing} />
+}
+
+function BrushFields(): ReactElement {
+  const { store } = useSession()
+  const width = useEditorState((state) => state.brushWidth)
+  const pressure = useEditorState((state) => state.brushPressure)
+  return (
+    <>
+      <NumberField
+        label="Width (px)"
+        testId="brush-width"
+        value={width}
+        min={MIN_STROKE_WIDTH}
+        max={MAX_STROKE_WIDTH}
+        decimals={1}
+        onBegin={doNothing}
+        onChange={store.setBrushWidth}
+        onCommit={doNothing}
+        onCancel={doNothing}
+      />
+      <SmoothingField />
+      <SettingSlider label="Pressure (%)" testId="brush-pressure" value={pressure} onChange={store.setBrushPressure} />
+    </>
+  )
+}
+
 function PenFields(): ReactElement {
   const { store } = useSession()
   const isFillingOpenPaths = useEditorState((state) => state.isFillingOpenPaths)
@@ -2271,6 +2319,18 @@ export function Properties(): ReactElement | undefined {
     toolGroup = (
       <Group title="Pen" icon="pen" isOpenAtStart>
         <PenFields />
+      </Group>
+    )
+  } else if (isInAnimation && tool === 'pencil') {
+    toolGroup = (
+      <Group title="Pencil" icon="pencil" isOpenAtStart>
+        <SmoothingField />
+      </Group>
+    )
+  } else if (isInAnimation && tool === 'brush') {
+    toolGroup = (
+      <Group title="Brush" icon="brush" isOpenAtStart>
+        <BrushFields />
       </Group>
     )
   }

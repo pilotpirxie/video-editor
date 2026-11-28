@@ -1,5 +1,6 @@
 import { emptyTrack, locateClip } from '../editor/clips.js'
 import { NEW_SHAPE_STYLE, nodeSetOf, pickableShape, shapeAt, styleWithColor, type ColorPart, type NodeRef, type SetRef, type ShapeRef, type ShapeStyle } from '../editor/drawings.js'
+import { DEFAULT_BRUSH_PRESSURE, DEFAULT_BRUSH_WIDTH, DEFAULT_SMOOTHING } from '../editor/freehand.js'
 import { resolveScope, withScopedProject, type Scope } from '../editor/groups.js'
 import { EMPTY_HISTORY, changedDocuments, record, redo, undo, withoutDocument, type History, type Step, type Travel } from '../editor/history.js'
 import type { MediaStates } from '../engine/resolve.js'
@@ -9,7 +10,7 @@ import { DEFAULT_SETTINGS, type AppSettings } from '../shared/settings.js'
 
 export type Edit = (project: Project) => Project
 
-export type DrawingTool = 'move' | 'node' | 'pen' | 'pencil' | 'fill' | 'rectangle' | 'ellipse' | 'picker'
+export type DrawingTool = 'move' | 'node' | 'pen' | 'pencil' | 'brush' | 'fill' | 'rectangle' | 'ellipse' | 'picker'
 
 type ExportStatus =
   | { phase: 'running'; fileName: string; done: number; total: number; startedAt: number }
@@ -32,6 +33,9 @@ export type EditorState = {
   tool: DrawingTool
   drawingStyle: ShapeStyle
   isFillingOpenPaths: boolean
+  smoothing: number
+  brushWidth: number
+  brushPressure: number
   colorPart: ColorPart
   expandedTracks: ReadonlySet<string>
   selectedZoom: number | undefined
@@ -82,6 +86,9 @@ export type EditorStore = {
   setDrawingColor(part: ColorPart, color: string, swatchId?: string): void
   setDrawingStroke(stroke: ShapeStroke | undefined): void
   setFillingOpenPaths(isFilling: boolean): void
+  setSmoothing(smoothing: number): void
+  setBrushWidth(width: number): void
+  setBrushPressure(pressure: number): void
   setColorPart(part: ColorPart): void
   expandTrack(trackId: string, isExpanded: boolean): void
   openGroup(groupId: string): void
@@ -193,6 +200,9 @@ export function createEditorStore(settings: AppSettings = DEFAULT_SETTINGS): Edi
     tool: 'move',
     drawingStyle: NEW_SHAPE_STYLE,
     isFillingOpenPaths: false,
+    smoothing: DEFAULT_SMOOTHING,
+    brushWidth: DEFAULT_BRUSH_WIDTH,
+    brushPressure: DEFAULT_BRUSH_PRESSURE,
     colorPart: 'fill',
     expandedTracks: new Set(),
     selectedZoom: undefined,
@@ -383,6 +393,9 @@ export function createEditorStore(settings: AppSettings = DEFAULT_SETTINGS): Edi
       setState({ drawingStyle: stroke === undefined ? unstroked : { ...unstroked, stroke } })
     },
     setFillingOpenPaths: (isFillingOpenPaths) => setState({ isFillingOpenPaths }),
+    setSmoothing: (smoothing) => setState({ smoothing }),
+    setBrushWidth: (brushWidth) => setState({ brushWidth }),
+    setBrushPressure: (brushPressure) => setState({ brushPressure }),
     setColorPart: (colorPart) => setState({ colorPart }),
     expandTrack(trackId, isExpanded) {
       if (state.expandedTracks.has(trackId) === isExpanded) return

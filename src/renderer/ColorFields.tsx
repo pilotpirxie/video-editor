@@ -117,7 +117,7 @@ type SliderTrackProps = GestureProps & {
 }
 
 // The number field beside it is the way in for the keyboard.
-function SliderTrack({ testId, value, range, background, onChange, ...gesture }: SliderTrackProps): ReactElement {
+export function SliderTrack({ testId, value, range, background, onChange, ...gesture }: SliderTrackProps): ReactElement {
   const handlers = useAreaDrag(gesture, (event, drag) => {
     onChange(Math.round(range.min + clampedShare(event.clientX - drag.left, drag.width) * (range.max - range.min)))
   })
